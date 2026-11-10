@@ -1,0 +1,148 @@
+@page "/"
+@inject IRepositorio Repositorio
+@inject SesionServicio Sesion
+
+<PageTitle>Inicio - Video Tienda La Huesera</PageTitle>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4 card-header-huesera rounded">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="fw-bold mb-2">
+                    <i class="fas fa-film text-danger me-2"></i>Video Tienda "La Huesera"
+                </h2>
+                <p class="mb-0 text-white-50">
+                    Bienvenido al sistema de información de Video Tienda La Huesera.
+                </p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                @if (Sesion.EstaAutenticado)
+                {
+                    <div class="bg-dark bg-opacity-75 p-3 rounded d-inline-block text-start">
+                        <div class="small text-white-50">Sesión activa:</div>
+                        <div class="fw-bold">@Sesion.UsuarioActual!.NombreCompleto</div>
+                        <span class="badge bg-danger">Rol: @Sesion.UsuarioActual!.Rol</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-primary border-4 h-100">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase">Total Películas (1 Ejemplar c/u)</h6>
+                <h2 class="fw-bold text-primary">@totalPeliculas</h2>
+                <a href="consulta" class="btn btn-sm btn-outline-primary mt-2">Ir a Consulta</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-success border-4 h-100">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase">Ejemplares Disponibles</h6>
+                <h2 class="fw-bold text-success">@peliculasDisponibles</h2>
+                @if (Sesion.EsEmpleadoOAdmin)
+                {
+                    <a href="novedades" class="btn btn-sm btn-outline-success mt-2">Realizar Préstamo</a>
+                }
+            </div>
+        </div>
+    </div>
+    @if (Sesion.EsEmpleadoOAdmin)
+    {
+        <div class="col-md-4">
+            <div class="card shadow-sm border-start border-danger border-4 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted text-uppercase">Películas Prestadas</h6>
+                    <h2 class="fw-bold text-danger">@peliculasPrestadas</h2>
+                    <a href="vista" class="btn btn-sm btn-outline-danger mt-2">Ver Vista de Préstamos</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="row g-4">
+    <!-- Todos los usuarios autenticados ven Consulta -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title fw-bold"><i class="fas fa-search text-danger me-2"></i>Consulta de Películas</h5>
+                <p class="card-text text-muted">Consulta del catálogo de películas por Código y por Nombre.</p>
+                <a href="consulta" class="btn btn-dark w-100">Abrir Consulta</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Solo Empleado y Administrador ven Maestro-Detalle, Vista y Novedades -->
+    @if (Sesion.EsEmpleadoOAdmin)
+    {
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title fw-bold"><i class="fas fa-sitemap text-danger me-2"></i>Maestro-Detalle de B de D</h5>
+                    <p class="card-text text-muted">Seleccione un Cliente (Maestro) para visualizar sus Préstamos de películas (Detalle).</p>
+                    <a href="maestro-detalle" class="btn btn-dark w-100">Abrir Maestro-Detalle</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title fw-bold"><i class="fas fa-table text-danger me-2"></i>Vista de B de D</h5>
+                    <p class="card-text text-muted">Visualización directa de la vista SQL <code>VW_PRESTAMOS_DETALLE</code>.</p>
+                    <a href="vista" class="btn btn-dark w-100">Abrir Vista SQL</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title fw-bold"><i class="fas fa-exchange-alt text-danger me-2"></i>Novedades (Préstamos)</h5>
+                    <p class="card-text text-muted">Registrar préstamo de película disponible y entrega de película.</p>
+                    <a href="novedades" class="btn btn-dark w-100">Abrir Novedades</a>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Solo Administrador ve Actualización de Películas -->
+    @if (Sesion.EsAdmin)
+    {
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title fw-bold"><i class="fas fa-video text-danger me-2"></i>Actualización de Películas</h5>
+                    <p class="card-text text-muted">Ingresar una nueva película, cambiar sus datos o eliminarla del catálogo.</p>
+                    <a href="peliculas" class="btn btn-dark w-100">Abrir Actualización</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private int totalPeliculas = 0;
+    private int peliculasDisponibles = 0;
+    private int peliculasPrestadas = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var lista = await Repositorio.GetAsync<List<Pelicula>>("api/Peliculas");
+            if (lista != null)
+            {
+                totalPeliculas = lista.Count;
+                peliculasDisponibles = lista.Count(p => p.Disponible);
+                peliculasPrestadas = lista.Count(p => !p.Disponible);
+            }
+        }
+        catch
+        {
+        }
+    }
+}

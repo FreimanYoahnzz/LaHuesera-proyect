@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="LaHueseraBack/LaHueseraBack.csproj" />
+  <Project Path="LaHueseraControlador/LaHueseraControlador.csproj" />
+  <Project Path="LaHueseraEscritorio/LaHueseraEscritorio.csproj" Id="88cd10a1-956d-41f0-b669-677089e8a099" />
+  <Project Path="LaHueseraFront/LaHueseraFront.csproj" />
+</Solution>

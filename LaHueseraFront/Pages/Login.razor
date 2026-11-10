@@ -1,0 +1,88 @@
+@page "/login"
+@inject IRepositorio Repositorio
+@inject SesionServicio Sesion
+@inject NavigationManager NavigationManager
+
+<PageTitle>Control de Acceso - La Huesera</PageTitle>
+
+@if (!Sesion.EstaAutenticado)
+{
+    <div class="row justify-content-center mt-5">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow border-0">
+                <div class="card-header card-header-huesera p-3 text-center">
+                    <h4 class="mb-0"><i class="fas fa-user-shield me-2"></i>LOGIN</h4>
+                    <small class="text-white-50">Video Tienda La Huesera</small>
+                </div>
+                <div class="card-body p-4">
+                    @if (!string.IsNullOrEmpty(mensajeError))
+                    {
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-triangle me-2"></i>@mensajeError
+                        </div>
+                    }
+
+                    <EditForm Model="credenciales" OnValidSubmit="ValidarAcceso">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Usuario:</label>
+                            <InputText class="form-control" @bind-Value="credenciales.NombreUsuario" placeholder="Ingrese su usuario" required />
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Clave:</label>
+                            <InputText type="password" class="form-control" @bind-Value="credenciales.Clave" placeholder="Ingrese su clave" required />
+                        </div>
+                        <button type="submit" class="btn btn-danger w-100 py-2 fw-bold" disabled="@cargando">
+                            @if (cargando)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                            }
+                            <i class="fas fa-sign-in-alt me-2"></i>Ingresar al Sistema
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private LoginDTO credenciales = new();
+    private string? mensajeError;
+    private bool cargando = false;
+
+    protected override void OnInitialized()
+    {
+        // Si ya inició sesión, no permite volver a entrar a /login hasta que cierre sesión
+        if (Sesion.EstaAutenticado)
+        {
+            NavigationManager.NavigateTo("/", replace: true);
+        }
+    }
+
+    private async Task ValidarAcceso()
+    {
+        mensajeError = null;
+        cargando = true;
+        try
+        {
+            var usuario = await Repositorio.PostAndReadAsync<LoginDTO, Usuario>("api/Usuarios/login", credenciales);
+            if (usuario != null)
+            {
+                Sesion.IniciarSesion(usuario);
+                NavigationManager.NavigateTo("/", replace: true);
+            }
+            else
+            {
+                mensajeError = "Credenciales inválidas. Verifique el usuario y la clave.";
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Error al conectar con el API: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+}

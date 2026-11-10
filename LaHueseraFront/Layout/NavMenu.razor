@@ -1,0 +1,83 @@
+@inject SesionServicio Sesion
+@implements IDisposable
+
+<div class="p-3 border-bottom border-secondary text-center">
+    <h5 class="text-white mb-0 fw-bold">
+        <i class="fas fa-skull text-danger me-2"></i>LA HUESERA
+    </h5>
+    <small class="text-white-50">Video Tienda - Web</small>
+</div>
+
+<nav class="flex-column mt-2">
+    @if (!Sesion.EstaAutenticado)
+    {
+        <div class="nav-item">
+            <NavLink class="nav-link" href="login" Match="NavLinkMatch.All">
+                <i class="fas fa-user-shield me-2"></i> Iniciar Sesión
+            </NavLink>
+        </div>
+    }
+    else
+    {
+        <div class="nav-item">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <i class="fas fa-home me-2"></i> Inicio
+            </NavLink>
+        </div>
+
+        <div class="px-3 mt-3 mb-1 text-uppercase small text-white-50 fw-bold">
+            Menú Disponible
+        </div>
+
+        <!-- Todos los roles autenticados (Administrador, Empleado, Cliente) ven Consulta -->
+        <div class="nav-item">
+            <NavLink class="nav-link" href="consulta">
+                <i class="fas fa-search me-2"></i> Consulta Películas
+            </NavLink>
+        </div>
+
+        <!-- Solo Empleado y Administrador ven Maestro-Detalle, Vista y Novedades (El Cliente/Usuario NO los ve) -->
+        @if (Sesion.EsEmpleadoOAdmin)
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="maestro-detalle">
+                    <i class="fas fa-sitemap me-2"></i> Maestro-Detalle BD
+                </NavLink>
+            </div>
+
+            <div class="nav-item">
+                <NavLink class="nav-link" href="vista">
+                    <i class="fas fa-table me-2"></i> Vista de B de D
+                </NavLink>
+            </div>
+
+            <div class="nav-item">
+                <NavLink class="nav-link" href="novedades">
+                    <i class="fas fa-exchange-alt me-2"></i> Novedades (Préstamos)
+                </NavLink>
+            </div>
+        }
+
+        <!-- Solo Administrador ve Actualización de Películas -->
+        @if (Sesion.EsAdmin)
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="peliculas">
+                    <i class="fas fa-video me-2"></i> Actualización Películas
+                </NavLink>
+            </div>
+        }
+    }
+</nav>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Sesion.OnChange += StateHasChanged;
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnChange -= StateHasChanged;
+    }
+}

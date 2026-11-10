@@ -1,0 +1,145 @@
+@page "/vista"
+@inject IRepositorio Repositorio
+@inject SesionServicio Sesion
+@inject NavigationManager NavigationManager
+
+<PageTitle>Vista de B de D - La Huesera</PageTitle>
+
+@if (Sesion.EsEmpleadoOAdmin)
+{
+    <div class="card shadow-sm border-0">
+        <div class="card-header card-header-huesera p-3 d-flex justify-content-between align-items-center">
+            <h4 class="mb-0"><i class="fas fa-table me-2"></i>Vista Película-Préstamo-Cliente (<code>VW_PRESTAMOS_DETALLE</code>)</h4>
+            <span class="badge bg-warning text-dark">SQL Server View</span>
+        </div>
+        <div class="card-body">
+            @if (!string.IsNullOrEmpty(errorConexion))
+            {
+                <div class="alert alert-danger d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-exclamation-triangle me-2"></i>@errorConexion</span>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="CargarVista">Reintentar</button>
+                </div>
+            }
+            else if (registrosVista == null)
+            {
+                <div class="text-center py-4">
+                    <div class="spinner-border text-danger" role="status"></div>
+                    <p class="mt-2">Consultando la vista <code>VW_PRESTAMOS_DETALLE</code> en la Base de Datos...</p>
+                </div>
+            }
+            else if (!registrosVista.Any())
+            {
+                <div class="alert alert-info">No hay registros en la vista actualmente.</div>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap align-items-center justify-content-between bg-light border rounded p-2 mb-3">
+                    <div class="btn-group" role="group">
+                        <button class="btn btn-outline-dark btn-sm" @onclick="MoverPrimero" disabled="@(indiceActual <= 0)">
+                            <i class="fas fa-step-backward"></i> Primero
+                        </button>
+                        <button class="btn btn-outline-dark btn-sm" @onclick="MoverAnterior" disabled="@(indiceActual <= 0)">
+                            <i class="fas fa-chevron-left"></i> Anterior
+                        </button>
+                        <span class="btn btn-dark btn-sm disabled">
+                            Registro @(indiceActual + 1) de @registrosVista.Count
+                        </span>
+                        <button class="btn btn-outline-dark btn-sm" @onclick="MoverSiguiente" disabled="@(indiceActual >= registrosVista.Count - 1)">
+                            Siguiente <i class="fas fa-chevron-right"></i>
+                        </button>
+                        <button class="btn btn-outline-dark btn-sm" @onclick="MoverUltimo" disabled="@(indiceActual >= registrosVista.Count - 1)">
+                            Último <i class="fas fa-step-forward"></i>
+                        </button>
+                    </div>
+                    <button class="btn btn-danger btn-sm" @onclick="CargarVista">
+                        <i class="fas fa-sync-alt me-1"></i> Actualizar Vista
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID Préstamo</th>
+                                <th>Código Película</th>
+                                <th>Nombre Película</th>
+                                <th>Género</th>
+                                <th>Precio Alquiler</th>
+                                <th>Documento Cliente</th>
+                                <th>Nombre Cliente</th>
+                                <th>Teléfono</th>
+                                <th>Fecha Préstamo</th>
+                                <th>Fecha Devolución</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < registrosVista.Count; i++)
+                            {
+                                var fila = registrosVista[i];
+                                var claseSeleccionada = (i == indiceActual) ? "table-warning fw-bold" : "";
+                                <tr class="@claseSeleccionada" style="cursor:pointer" @onclick="() => indiceActual = i">
+                                    <td>@fila.PrestamoId</td>
+                                    <td>@fila.CodigoPelicula</td>
+                                    <td>@fila.NombrePelicula</td>
+                                    <td>@fila.Genero</td>
+                                    <td>@fila.PrecioAlquiler.ToString("C0")</td>
+                                    <td>@fila.DocumentoCliente</td>
+                                    <td>@fila.NombreCliente</td>
+                                    <td>@fila.TelefonoCliente</td>
+                                    <td>@fila.FechaPrestamo.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@(fila.FechaDevolucion.HasValue ? fila.FechaDevolucion.Value.ToString("dd/MM/yyyy HH:mm") : "En préstamo")</td>
+                                    <td>
+                                        @if (fila.Estado == "Prestado")
+                                        {
+                                            <span class="badge bg-danger">Prestado</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">Devuelto</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private List<VistaPrestamoDetalle>? registrosVista;
+    private int indiceActual = 0;
+    private string? errorConexion;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Sesion.EsEmpleadoOAdmin)
+        {
+            NavigationManager.NavigateTo("/", replace: true);
+            return;
+        }
+        await CargarVista();
+    }
+
+    private async Task CargarVista()
+    {
+        try
+        {
+            errorConexion = null;
+            registrosVista = await Repositorio.GetAsync<List<VistaPrestamoDetalle>>("api/VistaPrestamos");
+            indiceActual = 0;
+        }
+        catch
+        {
+            errorConexion = "No se pudo conectar con LaHueseraBack. Asegúrese de que el proyecto API esté en ejecución.";
+        }
+    }
+
+    private void MoverPrimero() => indiceActual = 0;
+    private void MoverAnterior() { if (indiceActual > 0) indiceActual--; }
+    private void MoverSiguiente() { if (registrosVista != null && indiceActual < registrosVista.Count - 1) indiceActual++; }
+    private void MoverUltimo() { if (registrosVista != null && registrosVista.Any()) indiceActual = registrosVista.Count - 1; }
+}

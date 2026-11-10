@@ -1,0 +1,221 @@
+@page "/peliculas"
+@inject IRepositorio Repositorio
+@inject SesionServicio Sesion
+@inject NavigationManager NavigationManager
+
+<PageTitle>Actualización de Películas - La Huesera</PageTitle>
+
+@if (Sesion.EsAdmin)
+{
+    <h3 class="text-center mt-2 mb-3">Actualización de Películas (Ingresar, Modificar y Eliminar)</h3>
+
+    <div class="d-flex justify-content-end mb-3">
+        <button class="btn btn-primary" @onclick="MostrarFormulario">
+            <i class="fas fa-plus"></i> Ingresar Nueva Película
+        </button>
+    </div>
+
+    @if (mostrarAlerta)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @mensajeAlerta
+            <button type="button" class="btn-close" @onclick="() => mostrarAlerta = false"></button>
+        </div>
+    }
+
+    @if (peliculas is null)
+    {
+        <div class="text-center">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p>Cargando películas...</p>
+        </div>
+    }
+    else if (!peliculas.Any())
+    {
+        <div class="alert alert-info text-center">No hay películas registradas en el catálogo.</div>
+    }
+    else
+    {
+        <table class="table table-striped table-hover align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>#</th>
+                    <th>Código</th>
+                    <th>Nombre</th>
+                    <th>Género</th>
+                    <th>Director</th>
+                    <th>Año</th>
+                    <th>Precio Alquiler</th>
+                    <th>Disponible</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (p, index) in peliculas.Select((p, i) => (p, i + 1)))
+                {
+                    <tr>
+                        <td>@index</td>
+                        <td class="fw-bold">@p.Codigo</td>
+                        <td>@p.Nombre</td>
+                        <td>@p.Genero</td>
+                        <td>@p.Director</td>
+                        <td>@p.Anio</td>
+                        <td>@p.PrecioAlquiler.ToString("C0")</td>
+                        <td>
+                            @if (p.Disponible)
+                            {
+                                <span class="badge bg-success">Disponible</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">Prestada</span>
+                            }
+                        </td>
+                        <td>
+                            <button class="btn btn-warning btn-sm me-2" @onclick="() => EditarPelicula(p)">
+                                <i class="fas fa-edit"></i> Editar
+                            </button>
+                            <button class="btn btn-danger btn-sm" @onclick="() => EliminarPelicula(p.Id)">
+                                <i class="fas fa-trash"></i> Eliminar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (mostrarFormulario)
+    {
+        <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">@(peliculaActual.Id == 0 ? "Ingresar Nueva Película" : "Cambiar Datos de Película")</h5>
+                        <button type="button" class="btn-close" @onclick="Cancelar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <EditForm Model="peliculaActual" OnValidSubmit="GuardarPelicula">
+                            <div class="mb-3">
+                                <label class="form-label">Código:</label>
+                                <InputText class="form-control" @bind-Value="peliculaActual.Codigo" required />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Nombre de la Película:</label>
+                                <InputText class="form-control" @bind-Value="peliculaActual.Nombre" required />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Género:</label>
+                                <InputText class="form-control" @bind-Value="peliculaActual.Genero" required />
+                            </div>
+                            <div class="row">
+                                <div class="col-md-8 mb-3">
+                                    <label class="form-label">Director:</label>
+                                    <InputText class="form-control" @bind-Value="peliculaActual.Director" required />
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">Año:</label>
+                                    <InputNumber class="form-control" @bind-Value="peliculaActual.Anio" required />
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Precio de Alquiler:</label>
+                                <InputNumber class="form-control" @bind-Value="peliculaActual.PrecioAlquiler" required />
+                            </div>
+                            <div class="form-check mb-3">
+                                <InputCheckbox class="form-check-input" @bind-Value="peliculaActual.Disponible" id="chkDisp" />
+                                <label class="form-check-label" for="chkDisp">Ejemplar Disponible en Tienda</label>
+                            </div>
+                            <div class="d-flex justify-content-end">
+                                <button type="submit" class="btn btn-success me-2">
+                                    <i class="fas fa-save"></i> Guardar
+                                </button>
+                                <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                                    <i class="fas fa-times"></i> Cancelar
+                                </button>
+                            </div>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<Pelicula>? peliculas;
+    private Pelicula peliculaActual = new();
+    private bool mostrarFormulario = false;
+    private string? mensajeAlerta;
+    private bool mostrarAlerta = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Sesion.EsAdmin)
+        {
+            NavigationManager.NavigateTo("/", replace: true);
+            return;
+        }
+        try
+        {
+            peliculas = await Repositorio.GetAsync<List<Pelicula>>("api/Peliculas");
+        }
+        catch
+        {
+            peliculas = new List<Pelicula>();
+        }
+    }
+
+    private void MostrarFormulario()
+    {
+        peliculaActual = new Pelicula { Anio = 2024, Disponible = true };
+        mostrarFormulario = true;
+    }
+
+    private void EditarPelicula(Pelicula p)
+    {
+        peliculaActual = new Pelicula
+        {
+            Id = p.Id,
+            Codigo = p.Codigo,
+            Nombre = p.Nombre,
+            Genero = p.Genero,
+            Director = p.Director,
+            Anio = p.Anio,
+            PrecioAlquiler = p.PrecioAlquiler,
+            Disponible = p.Disponible
+        };
+        mostrarFormulario = true;
+    }
+
+    private async Task GuardarPelicula()
+    {
+        var url1 = "api/Peliculas";
+        var url2 = $"api/Peliculas/{peliculaActual.Id}";
+
+        if (peliculaActual.Id == 0)
+            await Repositorio.PostAsync(url1, peliculaActual);
+        else
+            await Repositorio.PutAsync(url2, peliculaActual);
+
+        peliculas = await Repositorio.GetAsync<List<Pelicula>>(url1);
+        mostrarFormulario = false;
+        mensajeAlerta = "Película guardada exitosamente.";
+        mostrarAlerta = true;
+    }
+
+    private async Task EliminarPelicula(int id)
+    {
+        var url1 = "api/Peliculas";
+        var url2 = $"api/Peliculas/{id}";
+        await Repositorio.DeleteAsync(url2);
+        peliculas = await Repositorio.GetAsync<List<Pelicula>>(url1);
+        mensajeAlerta = "Película eliminada exitosamente.";
+        mostrarAlerta = true;
+    }
+
+    private void Cancelar()
+    {
+        mostrarFormulario = false;
+    }
+}

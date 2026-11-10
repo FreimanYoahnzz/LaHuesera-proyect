@@ -1,0 +1,182 @@
+@page "/maestro-detalle"
+@inject IRepositorio Repositorio
+@inject SesionServicio Sesion
+@inject NavigationManager NavigationManager
+
+<PageTitle>Maestro-Detalle de B de D - La Huesera</PageTitle>
+
+@if (Sesion.EsEmpleadoOAdmin)
+{
+    <div class="card shadow-sm border-0">
+        <div class="card-header card-header-huesera p-3">
+            <h4 class="mb-0"><i class="fas fa-sitemap me-2"></i>Maestro-Detalle de Base de Datos (Clientes y sus Préstamos)</h4>
+        </div>
+        <div class="card-body">
+            @if (!string.IsNullOrEmpty(errorConexion))
+            {
+                <div class="alert alert-danger d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-exclamation-triangle me-2"></i>@errorConexion</span>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="CargarInicial">Reintentar</button>
+                </div>
+            }
+            else if (clientes == null)
+            {
+                <div class="text-center py-4">
+                    <div class="spinner-border text-danger" role="status"></div>
+                    <p class="mt-2">Cargando datos Maestro-Detalle desde la Base de Datos...</p>
+                </div>
+            }
+            else
+            {
+                <!-- SECCIÓN MAESTRO: CLIENTE -->
+                <div class="card bg-light border-secondary mb-4">
+                    <div class="card-body">
+                        <h5 class="fw-bold text-dark mb-3">
+                            <i class="fas fa-user-tag text-danger me-2"></i>Tabla Maestro: Seleccione un Cliente
+                        </h5>
+                        <div class="row g-3 align-items-center">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Cliente:</label>
+                                <select class="form-select form-select-lg" value="@clienteSeleccionadoId" @onchange="CambiarClienteMaestro">
+                                    @foreach (var c in clientes)
+                                    {
+                                        <option value="@c.Id">@c.Documento - @c.Nombre @c.Apellidos</option>
+                                    }
+                                </select>
+                            </div>
+                            @if (clienteActual != null)
+                            {
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-white rounded border">
+                                        <div><strong>Documento:</strong> @clienteActual.Documento</div>
+                                        <div><strong>Nombre:</strong> @clienteActual.Nombre @clienteActual.Apellidos</div>
+                                        <div><strong>Teléfono:</strong> @clienteActual.Telefono</div>
+                                        <div><strong>Dirección:</strong> @clienteActual.Direccion</div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN DETALLE: PRÉSTAMOS RELACIONADOS AL CLIENTE SELECCIONADO -->
+                <h5 class="fw-bold mb-3">
+                    <i class="fas fa-list-ul text-danger me-2"></i>Tabla Detalle: Préstamos registrados para @(clienteActual?.NombreCompleto ?? "el cliente")
+                </h5>
+
+                @if (prestamosDetalle == null)
+                {
+                    <p>Cargando detalle de préstamos...</p>
+                }
+                else if (!prestamosDetalle.Any())
+                {
+                    <div class="alert alert-info">
+                        Este cliente no registra préstamos de películas en este momento.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped table-hover align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>ID Préstamo</th>
+                                    <th>Código Película</th>
+                                    <th>Nombre Película</th>
+                                    <th>Género</th>
+                                    <th>Fecha Préstamo</th>
+                                    <th>Fecha Devolución</th>
+                                    <th>Estado</th>
+                                    <th>Observaciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in prestamosDetalle)
+                                {
+                                    <tr>
+                                        <td>@p.Id</td>
+                                        <td class="fw-bold">@p.Pelicula?.Codigo</td>
+                                        <td>@p.Pelicula?.Nombre</td>
+                                        <td>@p.Pelicula?.Genero</td>
+                                        <td>@p.FechaPrestamo.ToString("dd/MM/yyyy HH:mm")</td>
+                                        <td>@(p.FechaDevolucion.HasValue ? p.FechaDevolucion.Value.ToString("dd/MM/yyyy HH:mm") : "Pendiente por entregar")</td>
+                                        <td>
+                                            @if (p.Estado == "Prestado")
+                                            {
+                                                <span class="badge bg-warning text-dark">Prestado</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success">Devuelto</span>
+                                            }
+                                        </td>
+                                        <td>@p.Observaciones</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private List<Cliente>? clientes;
+    private int clienteSeleccionadoId;
+    private Cliente? clienteActual;
+    private List<Prestamo>? prestamosDetalle;
+    private string? errorConexion;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Sesion.EsEmpleadoOAdmin)
+        {
+            NavigationManager.NavigateTo("/", replace: true);
+            return;
+        }
+        await CargarInicial();
+    }
+
+    private async Task CargarInicial()
+    {
+        try
+        {
+            errorConexion = null;
+            clientes = await Repositorio.GetAsync<List<Cliente>>("api/Clientes");
+            if (clientes != null && clientes.Any())
+            {
+                clienteActual = clientes.First();
+                clienteSeleccionadoId = clienteActual.Id;
+                await CargarDetalleCliente(clienteSeleccionadoId);
+            }
+        }
+        catch
+        {
+            errorConexion = "No se pudo conectar con LaHueseraBack. Asegúrese de que el proyecto API esté en ejecución.";
+        }
+    }
+
+    private async Task CambiarClienteMaestro(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int nuevoId))
+        {
+            clienteSeleccionadoId = nuevoId;
+            clienteActual = clientes?.FirstOrDefault(c => c.Id == nuevoId);
+            await CargarDetalleCliente(nuevoId);
+        }
+    }
+
+    private async Task CargarDetalleCliente(int clienteId)
+    {
+        try
+        {
+            prestamosDetalle = await Repositorio.GetAsync<List<Prestamo>>($"api/Prestamos/cliente/{clienteId}");
+        }
+        catch
+        {
+            errorConexion = "Error al consultar el detalle de préstamos del cliente.";
+        }
+    }
+}

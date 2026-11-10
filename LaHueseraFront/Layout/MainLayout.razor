@@ -1,0 +1,76 @@
+@inherits LayoutComponentBase
+@inject SesionServicio Sesion
+@inject NavigationManager NavigationManager
+@implements IDisposable
+
+<div class="page">
+    @if (Sesion.EstaAutenticado)
+    {
+        <div class="sidebar">
+            <NavMenu />
+        </div>
+    }
+
+    <main class="main-content">
+        <div class="top-row px-4 shadow-sm">
+            <div>
+                <span class="fw-bold text-dark">
+                    <i class="fas fa-film text-danger me-2"></i>Sistema de Control de Préstamo de Películas - Video Tienda "La Huesera"
+                </span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                @if (Sesion.EstaAutenticado)
+                {
+                    <span class="badge bg-dark p-2">
+                        <i class="fas fa-user me-1"></i> @Sesion.UsuarioActual!.NombreCompleto
+                    </span>
+                    <span class="badge bg-danger p-2">
+                        Rol: @Sesion.UsuarioActual!.Rol
+                    </span>
+                    <button class="btn btn-outline-danger btn-sm" @onclick="CerrarSesion">
+                        <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
+                    </button>
+                }
+            </div>
+        </div>
+
+        <article class="content px-4 py-4">
+            <ErrorBoundary>
+                <ChildContent>
+                    @if (!Sesion.EstaAutenticado)
+                    {
+                        <LaHueseraFront.Pages.Login />
+                    }
+                    else
+                    {
+                        @Body
+                    }
+                </ChildContent>
+                <ErrorContent Context="ex">
+                    <div class="alert alert-danger">
+                        <h5>Ocurrió un error en el componente:</h5>
+                        <pre class="mb-0">@ex.Message</pre>
+                    </div>
+                </ErrorContent>
+            </ErrorBoundary>
+        </article>
+    </main>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Sesion.OnChange += StateHasChanged;
+    }
+
+    private void CerrarSesion()
+    {
+        Sesion.CerrarSesion();
+        NavigationManager.NavigateTo("/login", replace: true);
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnChange -= StateHasChanged;
+    }
+}

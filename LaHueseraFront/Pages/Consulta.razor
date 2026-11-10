@@ -1,0 +1,139 @@
+﻿@page "/consulta"
+@inject IRepositorio Repositorio
+
+<PageTitle>Consulta de Películas - La Huesera</PageTitle>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header card-header-huesera p-3 d-flex justify-content-between align-items-center">
+        <h4 class="mb-0"><i class="fas fa-search me-2"></i>Películas Consultas (Catálogo La Huesera)</h4>
+        <span class="badge bg-light text-dark">1 Ejemplar por Película</span>
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(errorConexion))
+        {
+            <div class="alert alert-danger d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-exclamation-triangle me-2"></i>@errorConexion</span>
+                <button class="btn btn-sm btn-outline-danger" @onclick="LimpiarFiltros">Reintentar</button>
+            </div>
+        }
+
+        <div class="row g-3 mb-4 align-items-end bg-light p-3 rounded border">
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Buscar por Código:</label>
+                <input type="text" class="form-control" placeholder="Ej: 101, 102..." @bind="filtroCodigo" @bind:event="oninput" />
+            </div>
+            <div class="col-md-5">
+                <label class="form-label fw-bold">Buscar por Nombre de la Película:</label>
+                <input type="text" class="form-control" placeholder="Ej: La Huesera, Exorcista..." @bind="filtroNombre" @bind:event="oninput" />
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button class="btn btn-danger w-100" @onclick="FiltrarServidor">
+                    <i class="fas fa-search me-1"></i> Consultar
+                </button>
+                <button class="btn btn-secondary" @onclick="LimpiarFiltros">
+                    Limpiar
+                </button>
+            </div>
+        </div>
+
+        @if (Lista != null)
+        {
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>#</th>
+                            <th>Código</th>
+                            <th>Nombre de la Película</th>
+                            <th>Género</th>
+                            <th>Director</th>
+                            <th>Año</th>
+                            <th>Precio Alquiler</th>
+                            <th>Estado Ejemplar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var pelicula in PeliculasFiltradas)
+                        {
+                            <tr>
+                                <td>@pelicula.Id</td>
+                                <td class="fw-bold">@pelicula.Codigo</td>
+                                <td>@pelicula.Nombre</td>
+                                <td>@pelicula.Genero</td>
+                                <td>@pelicula.Director</td>
+                                <td>@pelicula.Anio</td>
+                                <td>@pelicula.PrecioAlquiler.ToString("0 COP")</td>
+                                <td>
+                                    @if (pelicula.Disponible)
+                                    {
+                                        <span class="badge bg-success"><i class="fas fa-check me-1"></i>Disponible</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger"><i class="fas fa-clock me-1"></i>Prestada</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else if (string.IsNullOrEmpty(errorConexion))
+        {
+            <div class="text-center py-4">
+                <div class="spinner-border text-danger" role="status"></div>
+                <p class="mt-2">Iniciando carga del catálogo de películas...</p>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    public List<Pelicula>? Lista { get; set; }
+    private string filtroCodigo = string.Empty;
+    private string filtroNombre = string.Empty;
+    private string? errorConexion;
+
+    private IEnumerable<Pelicula> PeliculasFiltradas =>
+        (Lista ?? Enumerable.Empty<Pelicula>())
+        .Where(p => string.IsNullOrWhiteSpace(filtroCodigo) ||
+                    p.Codigo.Contains(filtroCodigo.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    p.Id.ToString() == filtroCodigo.Trim())
+        .Where(p => string.IsNullOrWhiteSpace(filtroNombre) ||
+                    p.Nombre.Contains(filtroNombre.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LimpiarFiltros();
+    }
+
+    private async Task FiltrarServidor()
+    {
+        try
+        {
+            errorConexion = null;
+            var url = $"api/Peliculas/buscar?codigo={Uri.EscapeDataString(filtroCodigo)}&nombre={Uri.EscapeDataString(filtroNombre)}";
+            Lista = await Repositorio.GetAsync<List<Pelicula>>(url);
+        }
+        catch
+        {
+            errorConexion = "No se pudo conectar con LaHueseraBack. Asegúrese de que el proyecto API esté en ejecución.";
+        }
+    }
+
+    private async Task LimpiarFiltros()
+    {
+        try
+        {
+            errorConexion = null;
+            filtroCodigo = string.Empty;
+            filtroNombre = string.Empty;
+            Lista = await Repositorio.GetAsync<List<Pelicula>>("api/Peliculas");
+        }
+        catch
+        {
+            errorConexion = "No se pudo conectar con LaHueseraBack. Asegúrese de que el proyecto API esté en ejecución.";
+        }
+    }
+}

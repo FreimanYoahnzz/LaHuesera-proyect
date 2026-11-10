@@ -1,0 +1,180 @@
+@page "/novedades"
+@inject IRepositorio Repositorio
+@inject SesionServicio Sesion
+@inject NavigationManager NavigationManager
+
+<PageTitle>Novedades (Préstamo y Entrega) - La Huesera</PageTitle>
+
+@if (Sesion.EsEmpleadoOAdmin)
+{
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header card-header-huesera p-3 d-flex justify-content-between align-items-center">
+            <h4 class="mb-0"><i class="fas fa-exchange-alt me-2"></i>Novedades: Realizar Préstamo y Entrega de Película</h4>
+            <span class="badge bg-light text-dark">Control de Ejemplar Único</span>
+        </div>
+        <div class="card-body">
+            @if (!string.IsNullOrEmpty(mensaje))
+            {
+                <div class="alert alert-info alert-dismissible fade show">
+                    @mensaje
+                    <button type="button" class="btn-close" @onclick="() => mensaje = null"></button>
+                </div>
+            }
+
+            <div class="row g-4">
+                <!-- FORMULARIO PARA REALIZAR PRÉSTAMO -->
+                <div class="col-md-5">
+                    <div class="card border-secondary h-100">
+                        <div class="card-header bg-dark text-white fw-bold">
+                            <i class="fas fa-hand-holding me-2 text-danger"></i>Realizar un Préstamo
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Película Disponible (1 ejemplar):</label>
+                                <select class="form-select" @bind="nuevoPrestamo.PeliculaId">
+                                    <option value="0">-- Seleccione una película disponible --</option>
+                                    @if (peliculasDisponibles != null)
+                                    {
+                                        @foreach (var p in peliculasDisponibles)
+                                        {
+                                            <option value="@p.Id">[@p.Codigo] @p.Nombre - @p.PrecioAlquiler.ToString("C0")</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Cliente:</label>
+                                <select class="form-select" @bind="nuevoPrestamo.ClienteId">
+                                    <option value="0">-- Seleccione un cliente --</option>
+                                    @if (clientes != null)
+                                    {
+                                        @foreach (var c in clientes)
+                                        {
+                                            <option value="@c.Id">@c.Documento - @c.Nombre @c.Apellidos</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Observaciones:</label>
+                                <input type="text" class="form-control" @bind="nuevoPrestamo.Observaciones" placeholder="Ej: Ejemplar en perfecto estado" />
+                            </div>
+                            <button class="btn btn-danger w-100 fw-bold" @onclick="RegistrarPrestamo">
+                                <i class="fas fa-check-circle me-1"></i> Registrar Préstamo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LISTADO DE PRÉSTAMOS ACTIVOS PARA ENTREGA DE PELÍCULA -->
+                <div class="col-md-7">
+                    <div class="card border-secondary h-100">
+                        <div class="card-header bg-dark text-white fw-bold">
+                            <i class="fas fa-undo-alt me-2 text-success"></i>Entrega de Película (Préstamos Activos)
+                        </div>
+                        <div class="card-body">
+                            @if (prestamosActivos == null)
+                            {
+                                <p>Cargando préstamos activos...</p>
+                            }
+                            else if (!prestamosActivos.Any())
+                            {
+                                <div class="alert alert-success">Todos los ejemplares están disponibles en tienda.</div>
+                            }
+                            else
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-striped align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th>Código</th>
+                                                <th>Película</th>
+                                                <th>Cliente</th>
+                                                <th>Fecha</th>
+                                                <th>Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var pr in prestamosActivos)
+                                            {
+                                                <tr>
+                                                    <td class="fw-bold">@pr.Pelicula?.Codigo</td>
+                                                    <td>@pr.Pelicula?.Nombre</td>
+                                                    <td>@pr.Cliente?.Nombre @pr.Cliente?.Apellidos</td>
+                                                    <td>@pr.FechaPrestamo.ToString("dd/MM/yyyy")</td>
+                                                    <td>
+                                                        <button class="btn btn-success btn-sm" @onclick="() => EntregarPelicula(pr.Id)">
+                                                            <i class="fas fa-box-open me-1"></i> Recibir Entrega
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Pelicula>? peliculasDisponibles;
+    private List<Cliente>? clientes;
+    private List<Prestamo>? prestamosActivos;
+    private Prestamo nuevoPrestamo = new();
+    private string? mensaje;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Sesion.EsEmpleadoOAdmin)
+        {
+            NavigationManager.NavigateTo("/", replace: true);
+            return;
+        }
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        try
+        {
+            var todasPeliculas = await Repositorio.GetAsync<List<Pelicula>>("api/Peliculas");
+            peliculasDisponibles = todasPeliculas?.Where(p => p.Disponible).ToList();
+            clientes = await Repositorio.GetAsync<List<Cliente>>("api/Clientes");
+            var todosPrestamos = await Repositorio.GetAsync<List<Prestamo>>("api/Prestamos");
+            prestamosActivos = todosPrestamos?.Where(p => p.Estado == "Prestado").ToList();
+        }
+        catch
+        {
+            peliculasDisponibles = new List<Pelicula>();
+            clientes = new List<Cliente>();
+            prestamosActivos = new List<Prestamo>();
+            mensaje = "No se pudo conectar con LaHueseraBack. Asegúrese de que el proyecto API esté en ejecución.";
+        }
+    }
+
+    private async Task RegistrarPrestamo()
+    {
+        if (nuevoPrestamo.PeliculaId == 0 || nuevoPrestamo.ClienteId == 0)
+        {
+            mensaje = "Por favor seleccione una película disponible y un cliente.";
+            return;
+        }
+
+        await Repositorio.PostAsync("api/Prestamos", nuevoPrestamo);
+        nuevoPrestamo = new Prestamo();
+        mensaje = "Préstamo registrado correctamente. El ejemplar único ha pasado a estado Prestado.";
+        await CargarDatos();
+    }
+
+    private async Task EntregarPelicula(int prestamoId)
+    {
+        await Repositorio.PutAsync($"api/Prestamos/entregar/{prestamoId}", new { });
+        mensaje = "Entrega de película registrada exitosamente. El ejemplar único está disponible nuevamente.";
+        await CargarDatos();
+    }
+}
